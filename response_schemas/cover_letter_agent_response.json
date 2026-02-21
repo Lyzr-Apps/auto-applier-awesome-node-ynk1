@@ -1,0 +1,28 @@
+{
+  "agent_name": "Cover Letter Agent",
+  "agent_id": "6999f6dff6d0f69291ed8c4d",
+  "description": "Generates tailored cover letters using smart templating based on user-provided job description, company info, and personal highlights. Applies keyword optimization to align with role requirements.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "cover_letter": "string",
+    "keywords_matched": [
+      "string"
+    ],
+    "suggestions": [
+      "string"
+    ],
+    "tone_analysis": "string"
+  },
+  "example_response": {
+    "cover_letter": "The full generated cover letter text",
+    "keywords_matched": [
+      "sample string"
+    ],
+    "suggestions": [
+      "sample string"
+    ],
+    "tone_analysis": "Brief analysis of the letter's tone and effectiveness"
+  }
+}

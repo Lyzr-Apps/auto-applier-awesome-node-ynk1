@@ -1,0 +1,42 @@
+{
+  "agent_name": "Resume Optimizer Agent",
+  "agent_id": "6999f6df793564beb34c2477",
+  "description": "Analyzes resume text against a target job description, identifies missing keywords, suggests ATS-friendly improvements, and returns an optimized resume version with change annotations.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "optimized_resume": "string",
+    "ats_score": "number",
+    "keywords_added": [
+      "string"
+    ],
+    "keywords_missing": [
+      "string"
+    ],
+    "suggestions": [
+      {
+        "section": "string",
+        "suggestion": "string"
+      }
+    ],
+    "summary": "string"
+  },
+  "example_response": {
+    "optimized_resume": "The full optimized resume text with improvements",
+    "ats_score": 0,
+    "keywords_added": [
+      "sample string"
+    ],
+    "keywords_missing": [
+      "sample string"
+    ],
+    "suggestions": [
+      {
+        "section": "sample string",
+        "suggestion": "sample string"
+      }
+    ],
+    "summary": "Overall summary of changes made and recommendations"
+  }
+}

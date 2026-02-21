@@ -1,0 +1,36 @@
+{
+  "agent_name": "Gmail Tracker Agent",
+  "agent_id": "6999f6e0cd190bcddb6426e9",
+  "description": "Scans sent Gmail emails to auto-detect job application submissions, extracts company name, role title, date sent, and recipient. Returns structured list for user confirmation before adding to tracker.",
+  "agent_type": "json",
+  "accessor": "result",
+  "auto_generated": true,
+  "response_schema": {
+    "applications_detected": [
+      {
+        "company": "string",
+        "role": "string",
+        "date_sent": "string",
+        "recipient": "string",
+        "confidence": "string",
+        "email_subject": "string"
+      }
+    ],
+    "total_emails_scanned": "number",
+    "scan_summary": "string"
+  },
+  "example_response": {
+    "applications_detected": [
+      {
+        "company": "sample string",
+        "role": "sample string",
+        "date_sent": "sample string",
+        "recipient": "sample string",
+        "confidence": "high, medium, or low",
+        "email_subject": "sample string"
+      }
+    ],
+    "total_emails_scanned": 0,
+    "scan_summary": "Brief summary of the scan results"
+  }
+}
