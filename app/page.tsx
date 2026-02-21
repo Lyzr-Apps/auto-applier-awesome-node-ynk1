@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
-import { FiBriefcase, FiFileText, FiMail, FiSearch, FiPlus, FiCheck, FiX, FiCopy, FiEdit2, FiLoader, FiTrendingUp, FiAward, FiTarget, FiChevronRight, FiAlertCircle, FiCheckCircle, FiStar, FiActivity, FiZap } from 'react-icons/fi'
+import { FiBriefcase, FiFileText, FiMail, FiSearch, FiPlus, FiCheck, FiX, FiCopy, FiEdit2, FiLoader, FiTrendingUp, FiAward, FiTarget, FiChevronRight, FiAlertCircle, FiCheckCircle, FiStar, FiActivity, FiZap, FiUploadCloud, FiTrash2 } from 'react-icons/fi'
 
 // ─── Agent IDs ───────────────────────────────────────────────────
 const COVER_LETTER_AGENT_ID = '6999f6dff6d0f69291ed8c4d'
@@ -304,6 +304,10 @@ export default function Page() {
   const [resumeLoading, setResumeLoading] = useState(false)
   const [resumeError, setResumeError] = useState('')
   const [resumeCopied, setResumeCopied] = useState(false)
+  const [resumeInputMode, setResumeInputMode] = useState<'paste' | 'upload'>('upload')
+  const [resumeFile, setResumeFile] = useState<File | null>(null)
+  const [resumeFileReading, setResumeFileReading] = useState(false)
+  const [resumeDragActive, setResumeDragActive] = useState(false)
 
   // Gmail tracker state
   const [gmailLoading, setGmailLoading] = useState(false)
@@ -448,6 +452,100 @@ export default function Page() {
       setActiveAgentId(null)
     }
   }, [resumeForm])
+
+  const handleResumeFileSelect = useCallback(async (file: File) => {
+    const allowedTypes = [
+      'application/pdf',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'text/plain',
+    ]
+    const maxSize = 10 * 1024 * 1024 // 10MB
+
+    if (!allowedTypes.includes(file.type) && !file.name.match(/\.(pdf|doc|docx|txt)$/i)) {
+      setResumeError('Unsupported file type. Please upload a PDF, DOC, DOCX, or TXT file.')
+      return
+    }
+    if (file.size > maxSize) {
+      setResumeError('File is too large. Maximum size is 10MB.')
+      return
+    }
+
+    setResumeFile(file)
+    setResumeError('')
+    setResumeFileReading(true)
+
+    try {
+      if (file.type === 'text/plain' || file.name.endsWith('.txt')) {
+        const text = await file.text()
+        setResumeForm((prev) => ({ ...prev, resume: text }))
+      } else {
+        // For PDF/DOC/DOCX, read as text attempt or notify user
+        // We'll extract what we can; the agent will handle the content
+        const text = await file.text().catch(() => '')
+        if (text && text.length > 50 && !text.includes('\u0000')) {
+          setResumeForm((prev) => ({ ...prev, resume: text }))
+        } else {
+          // Binary file - read as base64 and send the filename context
+          const reader = new FileReader()
+          reader.onload = () => {
+            const content = reader.result as string
+            // Extract readable text portions from the content
+            const cleanText = content
+              .replace(/[^\x20-\x7E\n\r\t]/g, ' ')
+              .replace(/\s{3,}/g, '\n')
+              .trim()
+            if (cleanText.length > 50) {
+              setResumeForm((prev) => ({ ...prev, resume: cleanText }))
+            } else {
+              setResumeForm((prev) => ({
+                ...prev,
+                resume: `[Resume uploaded: ${file.name}]\n\nNote: The file content could not be fully extracted as text. Please consider pasting the resume text directly for better results.`,
+              }))
+            }
+            setResumeFileReading(false)
+          }
+          reader.onerror = () => {
+            setResumeError('Failed to read the file. Please try again or paste the text manually.')
+            setResumeFileReading(false)
+          }
+          reader.readAsText(file)
+          return
+        }
+      }
+    } catch {
+      setResumeError('Failed to read the file. Please try pasting the text instead.')
+    } finally {
+      setResumeFileReading(false)
+    }
+  }, [])
+
+  const handleResumeDrop = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setResumeDragActive(false)
+    const files = e.dataTransfer.files
+    if (files && files.length > 0) {
+      handleResumeFileSelect(files[0])
+    }
+  }, [handleResumeFileSelect])
+
+  const handleResumeDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setResumeDragActive(true)
+  }, [])
+
+  const handleResumeDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setResumeDragActive(false)
+  }, [])
+
+  const handleRemoveResumeFile = useCallback(() => {
+    setResumeFile(null)
+    setResumeForm((prev) => ({ ...prev, resume: '' }))
+  }, [])
 
   const handleScanGmail = useCallback(async () => {
     setGmailLoading(true)
@@ -904,13 +1002,144 @@ export default function Page() {
                       <FiTrendingUp className="w-4 h-4 text-green-500" />
                       Resume Optimizer
                     </CardTitle>
-                    <CardDescription className="text-xs leading-relaxed">Paste your resume and the target job description to receive ATS-optimized improvements.</CardDescription>
+                    <CardDescription className="text-xs leading-relaxed">Upload your resume or paste it as text, along with the target job description.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="resume-text" className="text-xs font-medium">Current Resume *</Label>
-                      <Textarea id="resume-text" placeholder="Paste your current resume text here..." rows={8} value={resumeForm.resume} onChange={(e) => setResumeForm((prev) => ({ ...prev, resume: e.target.value }))} />
+                    {/* Resume Input Mode Toggle */}
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium">Current Resume *</Label>
+                      <div className="flex items-center rounded-lg bg-muted/60 p-0.5 w-fit">
+                        <button
+                          type="button"
+                          onClick={() => setResumeInputMode('upload')}
+                          className={cn(
+                            'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all',
+                            resumeInputMode === 'upload'
+                              ? 'bg-background shadow-sm text-foreground'
+                              : 'text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          <FiUploadCloud className="w-3.5 h-3.5" />
+                          Upload File
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setResumeInputMode('paste')}
+                          className={cn(
+                            'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all',
+                            resumeInputMode === 'paste'
+                              ? 'bg-background shadow-sm text-foreground'
+                              : 'text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          <FiEdit2 className="w-3.5 h-3.5" />
+                          Paste Text
+                        </button>
+                      </div>
                     </div>
+
+                    {/* Upload Mode */}
+                    {resumeInputMode === 'upload' && (
+                      <div className="space-y-3">
+                        {!resumeFile ? (
+                          <div
+                            onDrop={handleResumeDrop}
+                            onDragOver={handleResumeDragOver}
+                            onDragLeave={handleResumeDragLeave}
+                            className={cn(
+                              'relative border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer',
+                              resumeDragActive
+                                ? 'border-primary bg-primary/5 scale-[1.01]'
+                                : 'border-border hover:border-primary/50 hover:bg-accent/30'
+                            )}
+                            onClick={() => {
+                              const input = document.createElement('input')
+                              input.type = 'file'
+                              input.accept = '.pdf,.doc,.docx,.txt'
+                              input.onchange = (e) => {
+                                const target = e.target as HTMLInputElement
+                                if (target.files && target.files.length > 0) {
+                                  handleResumeFileSelect(target.files[0])
+                                }
+                              }
+                              input.click()
+                            }}
+                          >
+                            <div className="flex flex-col items-center gap-3">
+                              {resumeFileReading ? (
+                                <FiLoader className="w-8 h-8 text-primary animate-spin" />
+                              ) : (
+                                <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center">
+                                  <FiUploadCloud className="w-6 h-6 text-muted-foreground" />
+                                </div>
+                              )}
+                              <div>
+                                <p className="text-sm font-medium">
+                                  {resumeFileReading ? 'Reading file...' : 'Drop your resume here or click to browse'}
+                                </p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Supports PDF, DOC, DOCX, and TXT files (max 10MB)
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="border border-border rounded-xl p-4">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-lg bg-green-50 border border-green-200 flex items-center justify-center flex-shrink-0">
+                                <FiFileText className="w-5 h-5 text-green-600" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">{resumeFile.name}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {(resumeFile.size / 1024).toFixed(1)} KB
+                                  {resumeForm.resume && !resumeForm.resume.startsWith('[Resume uploaded') && (
+                                    <span className="ml-2 text-green-600">-- Text extracted</span>
+                                  )}
+                                </p>
+                              </div>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleRemoveResumeFile()
+                                }}
+                                className="p-1.5 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors flex-shrink-0"
+                                aria-label="Remove file"
+                              >
+                                <FiTrash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                            {resumeForm.resume && !resumeForm.resume.startsWith('[Resume uploaded') && (
+                              <div className="mt-3 pt-3 border-t border-border">
+                                <p className="text-xs font-medium text-muted-foreground mb-1.5">Extracted Content Preview:</p>
+                                <div className="bg-muted/40 rounded-lg p-3 max-h-32 overflow-y-auto">
+                                  <p className="text-xs text-muted-foreground whitespace-pre-wrap line-clamp-6">
+                                    {resumeForm.resume.slice(0, 500)}{resumeForm.resume.length > 500 ? '...' : ''}
+                                  </p>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Paste Mode */}
+                    {resumeInputMode === 'paste' && (
+                      <div className="space-y-1.5">
+                        <Textarea
+                          id="resume-text"
+                          placeholder="Paste your current resume text here..."
+                          rows={8}
+                          value={resumeForm.resume}
+                          onChange={(e) => setResumeForm((prev) => ({ ...prev, resume: e.target.value }))}
+                        />
+                        {resumeForm.resume && (
+                          <p className="text-[11px] text-muted-foreground text-right">{resumeForm.resume.length} characters</p>
+                        )}
+                      </div>
+                    )}
+
                     <div className="space-y-1.5">
                       <Label htmlFor="resume-jd" className="text-xs font-medium">Target Job Description *</Label>
                       <Textarea id="resume-jd" placeholder="Paste the job description you want to optimize for..." rows={6} value={resumeForm.jobDescription} onChange={(e) => setResumeForm((prev) => ({ ...prev, jobDescription: e.target.value }))} />
@@ -923,7 +1152,7 @@ export default function Page() {
                       </div>
                     )}
 
-                    <Button className="w-full gap-2" onClick={handleOptimizeResume} disabled={resumeLoading}>
+                    <Button className="w-full gap-2" onClick={handleOptimizeResume} disabled={resumeLoading || resumeFileReading}>
                       {resumeLoading ? (
                         <>
                           <FiLoader className="w-4 h-4 animate-spin" />
